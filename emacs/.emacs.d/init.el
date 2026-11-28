@@ -373,18 +373,40 @@ Headings without checkboxes have their cookie removed."
   (package-install 'org-download))
 (require 'org-download)
 
-;; every image lands flat in data/ next to the note, behind a relative file: link,
-;; whether it is dropped from the web (org-download), pasted from the clipboard or
-;; dropped as a local file. the paths stay relative to the buffer: an absolute
-;; directory turns links absolute when the note is opened through a symlinked path.
-;; org-download's directory variables are buffer-local, so set their defaults.
+;; every attachment lands flat in data/ next to the note, behind a relative file:
+;; link. the paths stay relative to the buffer: an absolute directory turns links
+;; absolute when the note is opened through a symlinked path. org-download's
+;; directory variables are buffer-local, so set their defaults.
 (setq-default org-download-method 'directory
               org-download-image-dir "data"
               org-download-heading-lvl nil)
-(setq org-yank-image-save-method "data/"
-      ;; dropping a local file attaches it without asking; images go to the
-      ;; directory above, anything else through org-attach.
-      org-yank-dnd-method 'attach)
+
+;; clipboard image paste (yank-media): saved as data/clipboard-<timestamp>.png
+(setq org-yank-image-save-method "data/")
+
+;; drops: org installs its own buffer-local handler for local files ahead of
+;; org-download's. it keeps the original file name, so dropping a second image.png
+;; fails with file-already-exists, and non-images go to org-attach's data/<id>/.
+;; removing it hands every drop to org-download, which prefixes a timestamp.
+(add-hook 'org-mode-hook
+          (lambda ()
+            (setq-local dnd-protocol-alist
+                        (seq-remove (lambda (e) (eq (cdr e) 'org--dnd-multi-local-file-handler))
+                                    dnd-protocol-alist))))
+
+;; images: toggle every preview in the buffer, open the link at point in the
+;; system app (Preview for images).
+(defvar-local my/org-images-shown nil)
+(defun my/org-toggle-images ()
+  "Show every image preview in the buffer, or hide them all."
+  (interactive)
+  (setq my/org-images-shown (not my/org-images-shown))
+  (org-link-preview (if my/org-images-shown '(16) '(64))))
+
+(defun my/org-open-external ()
+  "Open the link at point in the application the system uses for it."
+  (interactive)
+  (org-open-at-point '(16)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Org Roam
@@ -553,6 +575,8 @@ Headings without checkboxes have their cookie removed."
 
 ;; org-mode
 (evil-leader/set-key "on" 'org-toggle-narrow-to-subtree)
+(evil-leader/set-key "oi" 'my/org-toggle-images)
+(evil-leader/set-key "oo" 'my/org-open-external)
 
 ;; org-capture
 (evil-leader/set-key "c" 'org-capture)
