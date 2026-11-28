@@ -33,11 +33,6 @@
 (setq custom-file (locate-user-emacs-file "custom.el"))
 (load custom-file 'noerror 'nomessage) ; Load the custom variable file
 
-;; my secrets
-(let ((org-secrets-file (locate-user-emacs-file "org.el")))
-  (when (file-exists-p org-secrets-file)
-    (load-file org-secrets-file)))
-
 ;; initialize package
 ;; refresh -> (package-refresh-contents)
 (require 'package)
@@ -101,7 +96,7 @@
   (package-install 'exec-path-from-shell))
 
 ;; initialize environment variables from the shell
-(exec-path-from-shell-copy-envs '("ORG_DIR" "PKM_DIR"))
+(exec-path-from-shell-copy-envs '("PKM_DIR"))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Tree-sitter
@@ -233,8 +228,14 @@
  '(org-verbatim ((t (:foreground "#8ec07c" :background "#3c3836"))))  ; aqua
  '(org-code ((t (:foreground "#fe8019" :background "#3c3836")))))
 
-;; my org-files directory
-(setq org-directory (or (getenv "ORG_DIR") (expand-file-name "~/org")))
+;; my org-files directory: the roam notes. resolve symlinks so roam and refile agree
+;; on paths.
+(setq org-directory
+  (file-truename
+   (concat (or (getenv "PKM_DIR") (expand-file-name "~/pkm")) "/org")))
+
+(setq org-todo-keywords
+  '((sequence "TODO(t)" "WAIT(w)" "|" "DONE(d)" "KILL(k)")))
 
 ;; org-capture: evil :q/:wq finalizes capture buffer
 (with-eval-after-load 'org-capture
@@ -242,9 +243,6 @@
     [remap evil-save-and-close] #'org-capture-finalize
     [remap evil-save-modified-and-close] #'org-capture-finalize
     [remap evil-quit] #'org-capture-finalize))
-
-;; show agenda in the current window
-(setq org-agenda-window-setup 'current-window)
 
 ;; make <RET> follow links
 (setq org-return-follows-link t)
@@ -332,10 +330,30 @@ Headings without checkboxes have their cookie removed."
 (use-package evil-org
   :ensure t
   :after org
-  :hook (org-mode . (lambda () evil-org-mode))
-  :config
-  (require 'evil-org-agenda)
-  (evil-org-agenda-set-keys))
+  :hook (org-mode . (lambda () evil-org-mode)))
+
+(defun markdown-to-org-link-paste ()
+  "Convert markdown link in clipboard to org link format and paste it."
+  (interactive)
+  (let* ((clipboard (current-kill 0))
+         (markdown-regex "\\[\\(.*?\\)\\](\\(.*?\\))")
+         text url org-link)
+    (if (string-match markdown-regex clipboard)
+        (progn
+          (setq text (match-string 1 clipboard)
+                url (match-string 2 clipboard)
+                org-link (format "[[%s][%s]]" url text))
+          (insert org-link))
+      (message "No markdown link found at clipboard"))))
+
+(defun my/create-heading-node ()
+  "현재 헤딩에 ID를 만들고 org-roam-db를 업데이트"
+  (interactive)
+  (org-id-get-create)
+  (org-roam-db-update-file))
+
+;; C-c p to paste markdown link as org link
+(global-set-key (kbd "C-c p") 'markdown-to-org-link-paste)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; org-bullets
@@ -349,6 +367,13 @@ Headings without checkboxes have their cookie removed."
   (add-hook 'org-mode-hook (lambda () (org-bullets-mode 1))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; org-download
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+(unless (package-installed-p 'org-download)
+  (package-install 'org-download))
+(require 'org-download)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Org Roam
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -357,10 +382,7 @@ Headings without checkboxes have their cookie removed."
   (package-install 'org-roam))
 
 ;; tell note directory to org-roam
-(setq org-roam-directory
-  ;; resolve symbolic links
-  (file-truename
-   (concat (or (getenv "PKM_DIR") (expand-file-name "~/pkm")) "/org")))
+(setq org-roam-directory org-directory)
 
 ;; run (org-roam-db-sync) automatically
 (org-roam-db-autosync-mode)
@@ -518,9 +540,6 @@ Headings without checkboxes have their cookie removed."
 
 ;; org-mode
 (evil-leader/set-key "on" 'org-toggle-narrow-to-subtree)
-
-;; org-agenda
-(evil-leader/set-key "a" 'org-agenda)
 
 ;; org-capture
 (evil-leader/set-key "c" 'org-capture)
