@@ -373,16 +373,22 @@ Headings without checkboxes have their cookie removed."
   (package-install 'org-download))
 (require 'org-download)
 
-;; every attachment lands flat in data/ next to the note, behind a relative file:
-;; link. the paths stay relative to the buffer: an absolute directory turns links
-;; absolute when the note is opened through a symlinked path. org-download's
-;; directory variables are buffer-local, so set their defaults.
+;; every download, drop and paste lands flat in data/ next to the note, behind a
+;; relative file: link. the paths stay relative to the buffer: an absolute directory
+;; turns links absolute when the note is opened through a symlinked path.
+;; org-download's directory variables are buffer-local, so set their defaults.
 (setq-default org-download-method 'directory
               org-download-image-dir "data"
               org-download-heading-lvl nil)
+;; microseconds in the name prefix, so the same file dropped twice never collides.
+(setq-default org-download-timestamp "%Y-%m-%d_%H-%M-%S-%6N_")
 
-;; clipboard image paste (yank-media): saved as data/clipboard-<timestamp>.png
-(setq org-yank-image-save-method "data/")
+;; clipboard image paste (yank-media): saved as data/clipboard-<timestamp>.png. the
+;; default name ends in ".%6N", which the extension swap eats, so two pastes in the
+;; same second overwrite each other; join the microseconds with "-" instead.
+(setq org-yank-image-save-method "data/"
+      org-yank-image-file-name-function
+      (lambda () (format-time-string "clipboard-%Y%m%dT%H%M%S-%6N")))
 
 ;; drops: org installs its own buffer-local handler for local files ahead of
 ;; org-download's. it keeps the original file name, so dropping a second image.png
@@ -394,15 +400,18 @@ Headings without checkboxes have their cookie removed."
                         (seq-remove (lambda (e) (eq (cdr e) 'org--dnd-multi-local-file-handler))
                                     dnd-protocol-alist))))
 
-;; images: toggle every preview in the buffer, open the link at point in the
-;; system app (Preview for images).
-(defvar-local my/org-images-shown nil)
+;; toggle every image preview in the buffer. decides from the overlays actually
+;; shown, since org-download and #+STARTUP also turn previews on.
 (defun my/org-toggle-images ()
   "Show every image preview in the buffer, or hide them all."
   (interactive)
-  (setq my/org-images-shown (not my/org-images-shown))
-  (org-link-preview (if my/org-images-shown '(16) '(64))))
+  (org-link-preview
+   (if (seq-some (lambda (o) (overlay-get o 'org-image-overlay))
+                 (overlays-in (point-min) (point-max)))
+       '(64)
+     '(16))))
 
+;; open the link at point in the system app (Preview for images).
 (defun my/org-open-external ()
   "Open the link at point in the application the system uses for it."
   (interactive)
