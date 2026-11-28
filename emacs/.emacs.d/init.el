@@ -373,6 +373,14 @@ Headings without checkboxes have their cookie removed."
   (package-install 'org-download))
 (require 'org-download)
 
+;; every image lands flat in <notes>/data/ behind a relative file: link, whether it
+;; comes from org-download (web drops, screenshots), a clipboard paste or a file drop.
+;; org-download's directory variables are buffer-local, so set their defaults.
+(setq-default org-download-method 'directory
+              org-download-image-dir (expand-file-name "data" org-directory)
+              org-download-heading-lvl nil)
+(setq org-yank-image-save-method (expand-file-name "data" org-directory))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;; Org Roam
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
