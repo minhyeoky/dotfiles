@@ -69,17 +69,18 @@
 ;; registry" and macOS picks the family, weight and width on its own, so Korean
 ;; never matches the Latin face.
 ;;
-;; :weight is left to the face, not pinned in the fontset. A weight in the spec wins
-;; over the weight the face asks for, so pinning regular renders bold Hangul as
-;; regular too.
+;; :weight is left to the face, not pinned in the fontset. A weight pinned in the
+;; spec wins over the one the face asks for, so bold Hangul would render at the
+;; pinned weight.
 ;;
-;; Leaving it unpinned has its own trap: the default face is light, and an unpinned
-;; spec turns that into Apple SD Gothic Neo's ultralight. Asking for light outright
-;; does not help either: even though AppleSDGothicNeo-Light is installed, a
-;; :weight 'light spec drops the family and falls through to whatever else claims
-;; the registry (Arial Unicode MS / Noto Sans KR). Hiding the ultralight and thin
-;; faces via face-ignored-fonts makes the light request settle on regular while
-;; bold still reaches bold. It is global, so it is added once at load time.
+;; Unpinned, the light default face needs care. Emacs does not list Apple SD Gothic
+;; Neo's weights under their macOS names: Light shows up as ultralight, Thin and
+;; UltraLight both as thin, and nothing as light. So the light default face lands on Light (Emacs's
+;; ultralight), and a :weight 'light spec finds no match in the family and falls
+;; through to whatever else claims the registry (Arial Unicode MS / Noto Sans KR).
+;; Hiding the ultralight and thin entries makes the light request settle on regular
+;; while bold still reaches bold. face-ignored-fonts is global, so it is added once
+;; at load time.
 (add-to-list 'face-ignored-fonts "Apple SD Gothic Neo-\\(ultralight\\|thin\\)")
 
 ;; The size is deliberately left alone. Scaling Hangul up to exactly two Latin
