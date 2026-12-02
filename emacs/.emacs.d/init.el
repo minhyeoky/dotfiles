@@ -69,11 +69,20 @@
 ;; registry" and macOS picks the family, weight and width on its own, so Korean
 ;; never matches the Latin face.
 ;;
-;; :weight must be pinned. Apple SD Gothic Neo ships thin/ultralight/regular/medium
-;; and no light, so an unpinned spec inherits the default face's light and lands on
-;; ultralight, while asking for light outright drops the family and falls through to
-;; whatever else claims the registry.
+;; :weight is left to the face, not pinned in the fontset. A weight pinned in the
+;; spec wins over the one the face asks for, so bold Hangul would render at the
+;; pinned weight.
 ;;
+;; Unpinned, the light default face needs care. Emacs does not list Apple SD Gothic
+;; Neo's weights under their macOS names: Light shows up as ultralight, Thin and
+;; UltraLight both as thin, and nothing as light. So the light default face lands on Light (Emacs's
+;; ultralight), and a :weight 'light spec finds no match in the family and falls
+;; through to whatever else claims the registry (Arial Unicode MS / Noto Sans KR).
+;; Hiding the ultralight and thin entries makes the light request settle on regular
+;; while bold still reaches bold. face-ignored-fonts is global, so it is added once
+;; at load time.
+(add-to-list 'face-ignored-fonts "Apple SD Gothic Neo-\\(ultralight\\|thin\\)")
+
 ;; The size is deliberately left alone. Scaling Hangul up to exactly two Latin
 ;; columns aligns org tables but renders Korean at 16px against 12px Latin, which
 ;; reads as two different type sizes on the same line. Prose wins over table
@@ -83,7 +92,7 @@
 ;; then does not reach the graphical frames emacsclient creates later.
 (defun my/set-hangul-font (&optional frame)
   (with-selected-frame (or frame (selected-frame))
-    (set-fontset-font t 'hangul (font-spec :family "Apple SD Gothic Neo" :weight 'regular))))
+    (set-fontset-font t 'hangul (font-spec :family "Apple SD Gothic Neo"))))
 
 (add-hook 'after-make-frame-functions #'my/set-hangul-font)
 (unless (daemonp) (my/set-hangul-font))
