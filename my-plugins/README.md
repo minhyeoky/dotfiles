@@ -27,7 +27,7 @@ The pane, not the window, is the unit of state because one window can hold sever
 
 The tab list still needs a per-window answer, and it is derived rather than stored. `#{P:...}` loops the window's panes when the status bar is drawn, giving one glyph per live session in pane order — `🔓🔓🧠✅` is four sessions, the first two blocked on permission. A hook-maintained window aggregate cannot be right here: one of its inputs is tmux moving a pane between windows, which no Claude Code event reports, so a break, a maximize or a pane dying without `SessionEnd` would each leave the tab wrong with nothing to correct it. A value that is never stored cannot go stale. Repetition also carries the count without the priority order a deduplicated `🔓2🧠✅` would need; it is not a position handle, though, since a pane holding no session contributes no glyph — the pane border is what carries identity.
 
-The chip sits in front of `#W` rather than replacing it, so `automatic-rename` keeps working; an earlier version renamed the window and had to turn `automatic-rename` off to do it.
+The chip sits in front of `#W` rather than replacing it, so `automatic-rename` keeps working.
 
 Cross-window attention also rides the terminal bell, which reddens the window in the tab list. That is what tells you a window wants you at all; the chip is what tells you why. The bell needs `preferredNotifChannel: "terminal_bell"` in Claude Code settings, plus `monitor-bell on` and a `window-status-format` that branches on `window_bell_flag`; the tmux config in this repo does both.
 
